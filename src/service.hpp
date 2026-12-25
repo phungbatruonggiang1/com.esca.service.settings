@@ -23,12 +23,16 @@
 
 #pragma once
 
+#include <map>
 #include <memory>
+#include <vector>
 #include <string>
 
 #include <sdbus-c++/sdbus-c++.h>
 
 #include "bluetooth.hpp"
+#include "preferences.hpp"
+#include "system_settings.hpp"
 #include "loop.hpp"
 #include "networkd.hpp"
 #include "wifi.hpp"
@@ -38,6 +42,13 @@ namespace esca::settings {
 struct Config {
     std::string wifi_interface = "wlan0";
     std::string ethernet_interface = "eth0";
+    /// Every Ethernet port the board has (DX-U2100: eth0..eth3).
+    std::vector<std::string> ethernet_interfaces { "eth0" };
+    std::string modem_interface = "wwan0";
+    std::string preference_schema = "/usr/share/esca/settings/prefs.schema.json";
+    std::string preference_values = "/var/lib/esca/settings/prefs.json";
+    /// Seconds an address change waits for ConfirmIpConfig before it is undone.
+    int confirm_seconds = 60;
     /// Regulatory domain: which Wi-Fi channels and powers are allowed.
     std::string wifi_country = "VN";
     std::string wpa_config = "/etc/wpa_supplicant/wpa_supplicant-wlan0.conf";
@@ -65,6 +76,17 @@ private:
     Networkd networkd_;
     Wifi wifi_;
     Bluetooth bluetooth_;
+    std::unique_ptr<Preferences> prefs_;
+    SystemSettings system_;
+    Modem modem_;
+    /// Address changes waiting for ConfirmIpConfig: link → (previous config, timer).
+    std::map<std::string, std::pair<IpConfig, uint64_t>> unconfirmed_;
+    std::string uplink_;
+
+    void setLinkConfig(const std::string &link, const IpConfig &config);
+    void checkUplink();
+    void recheckUplink();
+    int metricFor(const std::string &link, const IpConfig &config) const;
     std::unique_ptr<sdbus::IObject> object_;
 };
 

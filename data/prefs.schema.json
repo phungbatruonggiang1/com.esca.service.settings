@@ -1,0 +1,13 @@
+[
+  {"key": "ui.theme", "type": "string", "default": "dark", "enum": ["dark", "light"], "label": "Theme"},
+  {"key": "ui.language", "type": "string", "default": "en", "enum": ["en"], "label": "Language"},
+  {"key": "ui.brightness", "type": "int", "default": 80, "min": 10, "max": 100, "label": "Brightness"},
+  {"key": "audio.volume", "type": "int", "default": 70, "min": 0, "max": 100, "label": "Volume"},
+  {"key": "audio.mute_on_l2", "type": "bool", "default": true, "label": "Mute media when shedding load"},
+  {"key": "notify.dnd", "type": "bool", "default": false, "label": "Do not disturb"},
+  {"key": "assistant.wake_word", "type": "bool", "default": true, "label": "Wake word \"ESCA\""},
+  {"key": "assistant.history", "type": "bool", "default": false, "label": "Keep assistant conversations"},
+  {"key": "android.autostart", "type": "bool", "default": false, "label": "Start Android at boot"},
+  {"key": "android.idle_stop", "type": "bool", "default": true, "label": "Stop Android after 30 min unused"},
+  {"key": "board.name", "type": "string", "default": "DX-U2100", "label": "Board name shown on Home"}
+]

@@ -20,10 +20,13 @@ struct IpConfig {
     std::string address; ///< static only: "192.168.1.50/24"
     std::string gateway; ///< static only, optional
     std::vector<std::string> dns;
+    /// What the port is for (DX-U2100, SDD-13): "uplink" carries the default
+    /// route; "field" (cameras, PLCs) and "service" (a laptop) never do.
+    std::string role = "uplink";
 
     bool operator==(const IpConfig &o) const
     {
-        return method == o.method && address == o.address && gateway == o.gateway && dns == o.dns;
+        return method == o.method && address == o.address && gateway == o.gateway && dns == o.dns && role == o.role;
     }
 };
 

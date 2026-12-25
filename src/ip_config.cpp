@@ -41,6 +41,7 @@ IpConfig ip_config_from_json(const json &j)
         for (const auto &d : j["dns"])
             if (d.is_string() && !trim(d.get<std::string>()).empty())
                 c.dns.push_back(trim(d.get<std::string>()));
+    c.role = j.value("role", "uplink");
     return c;
 }
 
@@ -49,11 +50,14 @@ json to_json(const IpConfig &c)
     return { { "method", c.method == IpConfig::Method::Static ? "static" : "dhcp" },
              { "address", c.address },
              { "gateway", c.gateway },
-             { "dns", c.dns } };
+             { "dns", c.dns },
+             { "role", c.role } };
 }
 
 std::string validate(const IpConfig &c)
 {
+    if (c.role != "uplink" && c.role != "field" && c.role != "service")
+        return "the role must be uplink, field or service";
     for (const auto &d : c.dns)
         if (!is_ip(d))
             return "\"" + d + "\" is not an IP address";
@@ -83,23 +87,28 @@ std::string network_file_name(const std::string &ifname) { return "20-esca-" + i
 std::string render_network_file(const std::string &ifname, const IpConfig &c, int metric)
 {
     std::ostringstream o;
+    const bool uplink = c.role.empty() || c.role == "uplink";
     o << "# Written by esca-settingsd from the Settings app; edits are replaced.\n"
+      << "# role=" << (c.role.empty() ? "uplink" : c.role) << "\n"
       << "[Match]\nName=" << ifname << "\n\n[Network]\n";
     if (c.method == IpConfig::Method::Dhcp) {
         o << "DHCP=yes\n";
     } else {
         o << "Address=" << c.address << "\n";
-        if (!c.gateway.empty())
+        if (!c.gateway.empty() && uplink)
             o << "Gateway=" << c.gateway << "\n";
     }
     for (const auto &d : c.dns)
         o << "DNS=" << d << "\n";
     if (c.method == IpConfig::Method::Dhcp) {
         o << "\n[DHCP]\nRouteMetric=" << metric << "\nUseMTU=yes\nClientIdentifier=mac\n";
+        // Field and service ports must not take the route to the cloud.
+        if (!uplink)
+            o << "\n[DHCPv4]\nUseGateway=no\nUseRoutes=no\n";
         // Our own DNS servers replace the ones DHCP offers.
         if (!c.dns.empty())
             o << "UseDNS=no\n";
-    } else if (!c.gateway.empty()) {
+    } else if (!c.gateway.empty() && uplink) {
         o << "\n[Route]\nGateway=" << c.gateway << "\nMetric=" << metric << "\n";
     }
     return o.str();
@@ -113,6 +122,10 @@ IpConfig parse_network_file(const std::string &text)
     bool dhcp = false;
     while (std::getline(in, line)) {
         line = trim(line);
+        if (line.rfind("# role=", 0) == 0) {
+            c.role = line.substr(7);
+            continue;
+        }
         if (line.empty() || line[0] == '#')
             continue;
         if (line.front() == '[') {
